@@ -6,7 +6,8 @@
     <style>
         body { font-family: sans-serif; background: #0b1220; color: #eaf1ff; padding: 20px; max-width: 800px; margin: 0 auto; }
         textarea { width: 100%; height: 350px; background: #151f30; color: #eaf1ff; border: 1px solid #233149; padding: 12px; font-family: monospace; border-radius: 4px; box-sizing: border-box; }
-        button { margin-top: 15px; padding: 12px 24px; background: #2563eb; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 16px; }
+        div { margin-bottom: 10px; }
+        button { padding: 12px 24px; background: #2563eb; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 16px; margin-right: 10px; }
         button:hover { background: #1d4ed8; }
         #status { margin-top: 15px; font-weight: bold; }
     </style>
@@ -14,9 +15,11 @@
 <body>
 
     <h1>Mon Workflow Personnel</h1>
+    <div>
+        <button onclick="loadWorkflow()">Recharger</button>
+        <button onclick="saveWorkflow()">Enregistrer</button>
+    </div>
     <textarea id="editor" placeholder="Chargement en cours..."></textarea>
-    <br>
-    <button onclick="saveWorkflow()">Enregistrer</button>
     <div id="status"></div>
 
     <script>
@@ -28,25 +31,37 @@
 
         let currentSha = null;
 
-                async function loadWorkflow() {
+        async function loadWorkflow() {
             const status = document.getElementById('status');
+            const token = localStorage.getItem('github_token');
             status.innerText = "Chargement du fichier...";
             try {
-                const res = await fetch(`https://raw.githubusercontent.com/${CONFIG.owner}/${CONFIG.repo}/main/${CONFIG.path}`);
-                if (!res.ok) throw new Error("Impossible de charger le fichier.");
+                const headers = { 'Accept': 'application/vnd.github.v3+json' };
+                if (token) headers['Authorization'] = `Bearer ${token}`;
 
-                const text = await res.text();
-                document.getElementById('editor').value = text;
+                const res = await fetch(`https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`, { headers });
+                if (!res.ok) {
+                    if (res.status === 404) throw new Error("Fichier non trouvé.");
+                    if (res.status === 401 || res.status === 403) throw new Error("Accès refusé. Veuillez configurer un jeton PAT.");
+                    throw new Error("Impossible de charger le fichier.");
+                }
+
+                const data = await res.json();
+                currentSha = data.sha;
+                document.getElementById('editor').value = decodeURIComponent(escape(atob(data.content)));
                 status.innerText = "Fichier prêt.";
             } catch (err) {
                 status.innerText = "Erreur : " + err.message;
             }
         }
 
-
         async function saveWorkflow() {
-            const token = prompt("Pour enregistrer, entrez votre jeton GitHub (PAT) avec accès repo :");
-            if (!token) return;
+            let token = localStorage.getItem('github_token');
+            if (!token) {
+                token = prompt("Pour enregistrer, entrez votre jeton GitHub (PAT) avec accès repo :");
+                if (!token) return;
+                localStorage.setItem('github_token', token);
+            }
 
             const status = document.getElementById('status');
             status.innerText = "Enregistrement en cours...";
@@ -71,6 +86,9 @@
 
                 if (!res.ok) {
                     const errData = await res.json();
+                    if (res.status === 401 || res.status === 403) {
+                        localStorage.removeItem('github_token');
+                    }
                     throw new Error(errData.message || "Erreur lors de la sauvegarde.");
                 }
 
