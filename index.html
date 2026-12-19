@@ -28,23 +28,21 @@
 
         let currentSha = null;
 
-        async function loadWorkflow() {
+                async function loadWorkflow() {
             const status = document.getElementById('status');
             status.innerText = "Chargement du fichier...";
             try {
-                const res = await fetch(`https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`, {
-                    headers: { 'Accept': 'application/vnd.github.v3+json' }
-                });
+                const res = await fetch(`https://raw.githubusercontent.com/${CONFIG.owner}/${CONFIG.repo}/main/${CONFIG.path}`);
                 if (!res.ok) throw new Error("Impossible de charger le fichier.");
 
-                const data = await res.json();
-                currentSha = data.sha;
-                document.getElementById('editor').value = atob(data.content);
+                const text = await res.text();
+                document.getElementById('editor').value = text;
                 status.innerText = "Fichier prêt.";
             } catch (err) {
                 status.innerText = "Erreur : " + err.message;
             }
         }
+
 
         async function saveWorkflow() {
             const token = prompt("Pour enregistrer, entrez votre jeton GitHub (PAT) avec accès repo :");
