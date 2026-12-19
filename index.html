@@ -560,4 +560,56 @@
 
         window.addEventListener('pointermove', (e) => {
             if (activePointers.has(e.pointerId)) {
-                activePointers.set
+                activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            }
+            if (activePointers.size === 2 && pinchStartDist) {
+                const pts = [...activePointers.values()];
+                const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+                state.view.scale = Math.min(2.2, Math.max(0.35, pinchStartScale * (dist / pinchStartDist)));
+                applyTransform();
+                return;
+            }
+
+            if (dragNode) {
+                const node = state.nodes.find(n => n.id === dragNode.id);
+                if (!node) return;
+                const pt = screenToScene(e.clientX, e.clientY);
+                node.x = Math.max(20, pt.x - dragNode.dx);
+                node.y = Math.max(110, pt.y - dragNode.dy);
+                const el = scene.querySelector(`.node[data-id="${node.id}"]`);
+                if (el) { el.style.left = node.x + 'px'; el.style.top = node.y + 'px'; }
+                updateWires();
+            } else if (panState) {
+                state.view.x = e.clientX - panState.startX;
+                state.view.y = e.clientY - panState.startY;
+                applyTransform();
+            } else if (linkState) {
+                const pt = screenToScene(e.clientX, e.clientY);
+                let temp = document.getElementById('temp-wire');
+                if (!temp) {
+                    temp = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    temp.id = 'temp-wire';
+                    temp.setAttribute('stroke', '#38bdf8');
+                    temp.setAttribute('stroke-dasharray', '6,5');
+                    temp.setAttribute('fill', 'none');
+                    temp.setAttribute('stroke-width', '2.5');
+                    wiresLayer.appendChild(temp);
+                }
+                temp.setAttribute('d', curvePath(linkState.x, linkState.y, pt.x, pt.y));
+            }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            activePointers.delete(e.pointerId);
+            if (activePointers.size < 2) pinchStartDist = null;
+
+            if (dragNode) {
+                dragNode = null;
+                flushSave();
+            }
+            if (panState) {
+                panState = null;
+                flushSave();
+            }
+            if (linkState) {
+                const target = document.elementFromPoint(e.client
