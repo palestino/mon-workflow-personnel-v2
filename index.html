@@ -7,7 +7,7 @@
         body { font-family: sans-serif; background: #0b1220; color: #eaf1ff; padding: 20px; max-width: 800px; margin: 0 auto; }
         textarea { width: 100%; height: 350px; background: #151f30; color: #eaf1ff; border: 1px solid #233149; padding: 12px; font-family: monospace; border-radius: 4px; box-sizing: border-box; }
         div { margin-bottom: 10px; }
-        button { padding: 12px 24px; background: #2563eb; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 16px; margin-right: 10px; }
+        button { padding: 12px 24px; background: #2563eb; color: white; border: none; border: 0; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 16px; margin-right: 10px; }
         button:hover { background: #1d4ed8; }
         #status { margin-top: 15px; font-weight: bold; }
     </style>
@@ -26,81 +26,52 @@
         const CONFIG = {
             owner: 'palestino',
             repo: 'mon-workflow-personnel-v2',
-            path: 'workflow.json'
+            path: 'workflow.json',
+            branch: 'main'
         };
 
         let currentSha = null;
 
+        function getToken() {
+            return localStorage.getItem('github_token') || '';
+        }
+
         async function loadWorkflow() {
             const status = document.getElementById('status');
-            const token = localStorage.getItem('github_token');
+            const token = getToken();
             status.innerText = "Chargement du fichier...";
+
             try {
                 const headers = { 'Accept': 'application/vnd.github.v3+json' };
                 if (token) headers['Authorization'] = `Bearer ${token}`;
 
-                const res = await fetch(`https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`, { headers });
-                if (!res.ok) {
-                    if (res.status === 404) throw new Error("Fichier non trouvé.");
-                    if (res.status === 401 || res.status === 403) throw new Error("Accès refusé. Veuillez configurer un jeton PAT.");
-                    throw new Error("Impossible de charger le fichier.");
+                const apiUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}?ref=${CONFIG.branch}`;
+                const res = await fetch(apiUrl, { headers });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    currentSha = data.sha;
+                    const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
+                    document.getElementById('editor').value = decoded;
+                    status.innerText = "Fichier prêt.";
+                    return;
                 }
 
-                const data = await res.json();
-                currentSha = data.sha;
-                document.getElementById('editor').value = decodeURIComponent(escape(atob(data.content)));
-                status.innerText = "Fichier prêt.";
+                // Repli lecture seule via raw si le dépôt est public et que l'API limite ou refuse
+                const rawUrl = `https://raw.githubusercontent.com/${CONFIG.owner}/${CONFIG.repo}/${CONFIG.branch}/${CONFIG.path}?t=${Date.now()}`;
+                const rawRes = await fetch(rawUrl);
+                if (rawRes.ok) {
+                    document.getElementById('editor').value = await rawRes.text();
+                    status.innerText = "Chargé en lecture seule (PAT requis pour enregistrer).";
+                    return;
+                }
+
+                if (res.status === 404) throw new Error("Fichier ou dépôt introuvable (vérifie la branche ou la visibilité).");
+                if (res.status === 401 || res.status === 403) throw new Error("Accès refusé. Ajoute un jeton PAT valide.");
+                throw new Error("Impossible de charger le fichier.");
             } catch (err) {
                 status.innerText = "Erreur : " + err.message;
             }
         }
 
-        async function saveWorkflow() {
-            let token = localStorage.getItem('github_token');
-            if (!token) {
-                token = prompt("Pour enregistrer, entrez votre jeton GitHub (PAT) avec accès repo :");
-                if (!token) return;
-                localStorage.setItem('github_token', token);
-            }
-
-            const status = document.getElementById('status');
-            status.innerText = "Enregistrement en cours...";
-
-            try {
-                const content = document.getElementById('editor').value;
-                const encodedContent = btoa(unescape(encodeURIComponent(content)));
-
-                const res = await fetch(`https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`, {
-                    method: 'PUT',
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/vnd.github.v3+json'
-                    },
-                    body: JSON.stringify({
-                        message: 'Mise à jour via interface web',
-                        content: encodedContent,
-                        sha: currentSha
-                    })
-                });
-
-                if (!res.ok) {
-                    const errData = await res.json();
-                    if (res.status === 401 || res.status === 403) {
-                        localStorage.removeItem('github_token');
-                    }
-                    throw new Error(errData.message || "Erreur lors de la sauvegarde.");
-                }
-
-                const data = await res.json();
-                currentSha = data.content.sha;
-                status.innerText = "Enregistré avec succès dans GitHub !";
-            } catch (err) {
-                status.innerText = "Erreur : " + err.message;
-            }
-        }
-
-        loadWorkflow();
-    </script>
-</body>
-</html>
+        async function save
