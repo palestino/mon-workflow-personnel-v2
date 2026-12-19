@@ -2,76 +2,664 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>Mon Workflow</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Éditeur de Workflow Visuel Pro</title>
     <style>
-        body { font-family: sans-serif; background: #0b1220; color: #eaf1ff; padding: 20px; max-width: 800px; margin: 0 auto; }
-        textarea { width: 100%; height: 350px; background: #151f30; color: #eaf1ff; border: 1px solid #233149; padding: 12px; font-family: monospace; border-radius: 4px; box-sizing: border-box; }
-        div { margin-bottom: 10px; }
-        button { padding: 12px 24px; background: #2563eb; color: white; border: none; border: 0; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 16px; margin-right: 10px; }
-        button:hover { background: #1d4ed8; }
-        #status { margin-top: 15px; font-weight: bold; }
+        :root {
+            --bg-color: #0b1120;
+            --grid-color: #1e293b;
+            --node-bg: #1e293b;
+            --node-border: #334155;
+            --node-title: #38bdf8;
+            --text-color: #f8fafc;
+            --port-color: #3b82f6;
+            --wire-color: #64748b;
+            --wire-selected: #3b82f6;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: var(--text-color);
+            user-select: none;
+            touch-action: none;
+        }
+
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background-image: radial-gradient(circle, var(--grid-color) 1px, transparent 1px);
+            background-size: 24px 24px;
+            cursor: grab;
+        }
+
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        svg#wires-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .node {
+            position: absolute;
+            width: 195px;
+            background: var(--node-bg);
+            border: 1px solid var(--node-border);
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.35);
+            cursor: move;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            z-index: 2;
+        }
+
+        .node:hover {
+            border-color: #475569;
+        }
+
+        .node.selected {
+            border-color: var(--port-color);
+            box-shadow: 0 0 12px rgba(59, 130, 246, 0.45);
+        }
+
+        .node-header {
+            padding: 8px 12px;
+            color: var(--node-title);
+            font-weight: 700;
+            font-size: 0.85rem;
+            border-bottom: 1px solid var(--node-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .node-body {
+            padding: 10px;
+            font-size: 0.8rem;
+        }
+
+        .node-body input {
+            width: 100%;
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #f8fafc;
+            padding: 6px;
+            margin-top: 2px;
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-size: 0.85rem;
+        }
+
+        .port {
+            width: 14px;
+            height: 14px;
+            background: var(--port-color);
+            border: 2px solid #0b1120;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: auto;
+            cursor: crosshair;
+            transition: transform 0.15s;
+        }
+
+        .port:hover {
+            transform: translateY(-50%) scale(1.25);
+        }
+
+        .port.input {
+            left: -8px;
+        }
+
+        .port.output {
+            right: -8px;
+        }
+
+        .node-io {
+            position: relative;
+            padding: 6px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #controls {
+            position: fixed;
+            top: 14px;
+            left: 14px;
+            right: 14px;
+            z-index: 20;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        button {
+            padding: 8px 14px;
+            background: #2563eb;
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.85rem;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        button.secondary {
+            background: #334155;
+        }
+
+        button.secondary:hover {
+            background: #475569;
+        }
+
+        button.danger {
+            background: #991b1b;
+        }
+
+        button.danger:hover {
+            background: #b91c1c;
+        }
+
+        .delete-node-btn {
+            background: none !important;
+            border: none !important;
+            color: #ef4444 !important;
+            padding: 0 4px !important;
+            font-size: 1.15rem !important;
+            box-shadow: none !important;
+            cursor: pointer;
+        }
+
+        .wire {
+            fill: none;
+            stroke: var(--wire-color);
+            stroke-width: 2.5px;
+            pointer-events: stroke;
+            cursor: pointer;
+            transition: stroke 0.2s;
+        }
+
+        .wire:hover {
+            stroke: #ef4444;
+        }
+
+        #status {
+            position: fixed;
+            bottom: 14px;
+            left: 14px;
+            z-index: 20;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid #334155;
+            padding: 8px 14px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            pointer-events: none;
+        }
+
+        @media print {
+            body, html {
+                background: #ffffff !important;
+                color: #000000 !important;
+                overflow: visible !important;
+            }
+            #controls, #status {
+                display: none !important;
+            }
+            #canvas-container {
+                background-image: none !important;
+            }
+            .node {
+                background: #ffffff !important;
+                color: #000000 !important;
+                box-shadow: none !important;
+                border: 1px solid #334155 !important;
+            }
+            .node-body input {
+                background: #f8fafc !important;
+                color: #000000 !important;
+                border-color: #94a3b8 !important;
+            }
+            .wire {
+                stroke: #0f172a !important;
+            }
+        }
     </style>
 </head>
 <body>
 
-    <h1>Mon Workflow Personnel</h1>
-    <div>
-        <button onclick="loadWorkflow()">Recharger</button>
-        <button onclick="saveWorkflow()">Enregistrer</button>
+    <div id="controls">
+        <button onclick="addNode()">+ Nœud</button>
+        <button class="secondary" onclick="exportJson()">Exporter JSON</button>
+        <button class="secondary" onclick="document.getElementById('importFile').click()">Importer JSON</button>
+        <button class="secondary" onclick="exportHtml()">Exporter HTML</button>
+        <button class="secondary" onclick="exportMermaid()">Exporter Mermaid</button>
+        <button class="secondary" onclick="window.print()">Exporter PDF</button>
+        <button class="danger" onclick="resetBoard()">Réinitialiser</button>
+        <input type="file" id="importFile" style="display:none" onchange="importJson(event)" accept=".json,application/json">
     </div>
-    <textarea id="editor" placeholder="Chargement en cours..."></textarea>
-    <div id="status"></div>
+
+    <div id="canvas-container">
+        <svg id="wires-layer"></svg>
+    </div>
+
+    <div id="status">Chargement...</div>
 
     <script>
-        const CONFIG = {
+        const STORAGE_KEY = 'workflow_data_v1';
+        const GITHUB_CONFIG = {
             owner: 'palestino',
             repo: 'mon-workflow-personnel-v2',
             path: 'workflow.json',
             branch: 'main'
         };
 
-        let currentSha = null;
+        const container = document.getElementById('canvas-container');
+        const wiresLayer = document.getElementById('wires-layer');
+        const statusEl = document.getElementById('status');
 
-        function getToken() {
-            return localStorage.getItem('github_token') || '';
-        }
+        let nodes = [];
+        let connections = [];
+        let selectedNodeId = null;
 
-        async function loadWorkflow() {
-            const status = document.getElementById('status');
-            const token = getToken();
-            status.innerText = "Chargement du fichier...";
+        let dragState = null; // { id, offsetX, offsetY }
+        let linkState = null; // { nodeId, portType, startX, startY }
 
-            try {
-                const headers = { 'Accept': 'application/vnd.github.v3+json' };
-                if (token) headers['Authorization'] = `Bearer ${token}`;
-
-                const apiUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}?ref=${CONFIG.branch}`;
-                const res = await fetch(apiUrl, { headers });
-
-                if (res.ok) {
-                    const data = await res.json();
-                    currentSha = data.sha;
-                    const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
-                    document.getElementById('editor').value = decoded;
-                    status.innerText = "Fichier prêt.";
-                    return;
-                }
-
-                // Repli lecture seule via raw si le dépôt est public et que l'API limite ou refuse
-                const rawUrl = `https://raw.githubusercontent.com/${CONFIG.owner}/${CONFIG.repo}/${CONFIG.branch}/${CONFIG.path}?t=${Date.now()}`;
-                const rawRes = await fetch(rawUrl);
-                if (rawRes.ok) {
-                    document.getElementById('editor').value = await rawRes.text();
-                    status.innerText = "Chargé en lecture seule (PAT requis pour enregistrer).";
-                    return;
-                }
-
-                if (res.status === 404) throw new Error("Fichier ou dépôt introuvable (vérifie la branche ou la visibilité).");
-                if (res.status === 401 || res.status === 403) throw new Error("Accès refusé. Ajoute un jeton PAT valide.");
-                throw new Error("Impossible de charger le fichier.");
-            } catch (err) {
-                status.innerText = "Erreur : " + err.message;
+        function setStatus(msg, duration = 2500) {
+            statusEl.innerText = msg;
+            if (duration > 0) {
+                clearTimeout(setStatus._timer);
+                setStatus._timer = setTimeout(() => {
+                    if (statusEl.innerText === msg) statusEl.innerText = '';
+                }, duration);
             }
         }
 
-        async function save
+        function createNodeElement(node) {
+            const nodeDiv = document.createElement('div');
+            nodeDiv.className = 'node' + (node.id === selectedNodeId ? ' selected' : '');
+            nodeDiv.id = node.id;
+            nodeDiv.style.left = node.x + 'px';
+            nodeDiv.style.top = node.y + 'px';
+
+            nodeDiv.innerHTML = `
+                <div class="node-header">
+                    <span class="node-title-label">${escapeHtml(node.title)}</span>
+                    <button class="delete-node-btn" title="Supprimer" onclick="deleteNode('${node.id}')">&times;</button>
+                </div>
+                <div class="node-body">
+                    <input type="text" value="${escapeAttr(node.title)}" placeholder="Nom de l'étape..." oninput="updateNodeTitle('${node.id}', this.value)">
+                    <div class="node-io" style="margin-top:8px;">
+                        <span>Input</span>
+                        <div class="port input" data-node="${node.id}" data-type="input"></div>
+                    </div>
+                    <div class="node-io">
+                        <div class="port output" data-node="${node.id}" data-type="output"></div>
+                        <span>Output</span>
+                    </div>
+                </div>
+            `;
+
+            nodeDiv.addEventListener('pointerdown', (e) => {
+                if (e.target.classList.contains('port') || e.target.closest('button') || e.target.tagName === 'INPUT') {
+                    return;
+                }
+                selectNode(node.id);
+                const rect = container.getBoundingClientRect();
+                dragState = {
+                    id: node.id,
+                    offsetX: e.clientX - rect.left - node.x,
+                    offsetY: e.clientY - rect.top - node.y
+                };
+            });
+
+            const outPort = nodeDiv.querySelector('.port.output');
+            const inPort = nodeDiv.querySelector('.port.input');
+
+            [outPort, inPort].forEach((port) => {
+                port.addEventListener('pointerdown', (e) => {
+                    e.stopPropagation();
+                    const coords = getPortCoordinates(port);
+                    linkState = {
+                        nodeId: node.id,
+                        portType: port.dataset.type,
+                        startX: coords.x,
+                        startY: coords.y
+                    };
+                });
+            });
+
+            container.appendChild(nodeDiv);
+            node.element = nodeDiv;
+        }
+
+        function addNode(customData = null) {
+            const id = customData?.id || ('node_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
+            const x = customData?.x ?? (Math.max(20, Math.random() * (window.innerWidth - 240)));
+            const y = customData?.y ?? (Math.max(80, Math.random() * (window.innerHeight - 240)));
+            const title = customData?.title ?? ('Étape ' + (nodes.length + 1));
+
+            const nodeObj = { id, x, y, title, element: null };
+            nodes.push(nodeObj);
+            createNodeElement(nodeObj);
+            selectNode(id);
+            saveStorage();
+            return id;
+        }
+
+        function selectNode(id) {
+            selectedNodeId = id;
+            nodes.forEach((n) => {
+                if (n.element) {
+                    n.element.classList.toggle('selected', n.id === id);
+                }
+            });
+        }
+
+        function updateNodeTitle(id, value) {
+            const nodeObj = nodes.find((n) => n.id === id);
+            if (!nodeObj) return;
+            nodeObj.title = value;
+            const label = nodeObj.element?.querySelector('.node-title-label');
+            if (label) label.innerText = value || 'Sans titre';
+            saveStorage();
+        }
+
+        function deleteNode(id) {
+            const idx = nodes.findIndex((n) => n.id === id);
+            if (idx === -1) return;
+            nodes[idx].element?.remove();
+            nodes.splice(idx, 1);
+            connections = connections.filter((c) => c.fromNode !== id && c.toNode !== id);
+            if (selectedNodeId === id) selectedNodeId = null;
+            updateAllWires();
+            saveStorage();
+        }
+
+        window.addEventListener('pointermove', (e) => {
+            const rect = container.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+
+            if (dragState) {
+                const nodeObj = nodes.find((n) => n.id === dragState.id);
+                if (!nodeObj) return;
+                nodeObj.x = Math.max(0, px - dragState.offsetX);
+                nodeObj.y = Math.max(60, py - dragState.offsetY);
+                nodeObj.element.style.left = nodeObj.x + 'px';
+                nodeObj.element.style.top = nodeObj.y + 'px';
+                updateAllWires();
+            } else if (linkState) {
+                drawTemporaryWire(linkState.startX, linkState.startY, px, py);
+            }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            if (dragState) {
+                dragState = null;
+                saveStorage();
+            }
+
+            if (linkState) {
+                const target = document.elementFromPoint(e.clientX, e.clientY);
+                const targetPort = target?.closest?.('.port');
+                if (targetPort) {
+                    const targetNodeId = targetPort.dataset.node;
+                    const targetType = targetPort.dataset.type;
+
+                    if (targetNodeId && targetNodeId !== linkState.nodeId && targetType !== linkState.portType) {
+                        const fromNode = linkState.portType === 'output' ? linkState.nodeId : targetNodeId;
+                        const toNode = linkState.portType === 'input' ? linkState.nodeId : targetNodeId;
+
+                        const exists = connections.some((c) => c.fromNode === fromNode && c.toNode === toNode);
+                        if (!exists) {
+                            connections.push({ fromNode, toNode });
+                            updateAllWires();
+                            saveStorage();
+                        }
+                    }
+                }
+                linkState = null;
+                document.getElementById('temp-wire')?.remove();
+            }
+        });
+
+        function getPortCoordinates(portEl) {
+            const rect = portEl.getBoundingClientRect();
+            const containerRect = container.getBoundingClientRect();
+            return {
+                x: rect.left - containerRect.left + rect.width / 2,
+                y: rect.top - containerRect.top + rect.height / 2
+            };
+        }
+
+        function drawCurve(x1, y1, x2, y2) {
+            const dx = Math.max(40, Math.abs(x2 - x1) * 0.5);
+            return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+        }
+
+        function drawTemporaryWire(x1, y1, x2, y2) {
+            let temp = document.getElementById('temp-wire');
+            if (!temp) {
+                temp = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                temp.id = 'temp-wire';
+                temp.setAttribute('stroke', '#38bdf8');
+                temp.setAttribute('stroke-dasharray', '6,5');
+                temp.setAttribute('fill', 'none');
+                temp.setAttribute('stroke-width', '2.5');
+                wiresLayer.appendChild(temp);
+            }
+            temp.setAttribute('d', drawCurve(x1, y1, x2, y2));
+        }
+
+        function updateAllWires() {
+            const temp = document.getElementById('temp-wire');
+            wiresLayer.innerHTML = '';
+
+            connections.forEach((conn) => {
+                const fromNode = nodes.find((n) => n.id === conn.fromNode);
+                const toNode = nodes.find((n) => n.id === conn.toNode);
+                if (!fromNode?.element || !toNode?.element) return;
+
+                const fromPort = fromNode.element.querySelector('.port.output');
+                const toPort = toNode.element.querySelector('.port.input');
+                if (!fromPort || !toPort) return;
+
+                const p1 = getPortCoordinates(fromPort);
+                const p2 = getPortCoordinates(toPort);
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('class', 'wire');
+                path.setAttribute('d', drawCurve(p1.x, p1.y, p2.x, p2.y));
+                path.title = 'Cliquer pour supprimer la liaison';
+                path.onclick = () => {
+                    connections = connections.filter((c) => c !== conn);
+                    updateAllWires();
+                    saveStorage();
+                };
+
+                wiresLayer.appendChild(path);
+            });
+
+            if (temp) wiresLayer.appendChild(temp);
+        }
+
+        function getPayload() {
+            return {
+                version: 1,
+                source: `${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}/${GITHUB_CONFIG.path}`,
+                updatedAt: new Date().toISOString(),
+                nodes: nodes.map((n) => ({ id: n.id, x: n.x, y: n.y, title: n.title })),
+                connections: [...connections]
+            };
+        }
+
+        function saveStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(getPayload()));
+            setStatus('Modifications enregistrées localement');
+        }
+
+        function renderPayload(data) {
+            nodes.forEach((n) => n.element?.remove());
+            nodes = [];
+            connections = [];
+            wiresLayer.innerHTML = '';
+
+            const incomingNodes = Array.isArray(data?.nodes) ? data.nodes : [];
+            incomingNodes.forEach((n) => {
+                const obj = {
+                    id: n.id || ('node_' + Math.random().toString(36).slice(2, 7)),
+                    x: Number(n.x) || 120,
+                    y: Number(n.y) || 140,
+                    title: String(n.title ?? 'Étape'),
+                    element: null
+                };
+                nodes.push(obj);
+                createNodeElement(obj);
+            });
+
+            connections = Array.isArray(data?.connections) ? data.connections : [];
+            updateAllWires();
+        }
+
+        async function loadInitial() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed.nodes) && parsed.nodes.length > 0) {
+                        renderPayload(parsed);
+                        setStatus('Projet chargé depuis le navigateur');
+                        return;
+                    }
+                } catch (_) {}
+            }
+
+            // Repli lecture seule sur workflow.json du dépôt si le stockage local est vide
+            try {
+                const rawUrl = `https://raw.githubusercontent.com/${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}/${GITHUB_CONFIG.branch}/${GITHUB_CONFIG.path}?t=${Date.now()}`;
+                const res = await fetch(rawUrl);
+                if (res.ok) {
+                    const ghData = await res.json();
+                    if (Array.isArray(ghData.nodes) && ghData.nodes.length > 0) {
+                        renderPayload(ghData);
+                        saveStorage();
+                        setStatus('Chargé depuis workflow.json');
+                        return;
+                    }
+                }
+            } catch (_) {}
+
+            const id1 = addNode({ id: 'n1', title: 'Déclencheur', x: 80, y: 180 });
+            const id2 = addNode({ id: 'n2', title: 'Action', x: 360, y: 180 });
+            connections = [{ fromNode: id1, toNode: id2 }];
+            updateAllWires();
+            saveStorage();
+        }
+
+        function downloadFile(content, filename, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function exportJson() {
+            downloadFile(JSON.stringify(getPayload(), null, 2), 'workflow.json', 'application/json');
+            setStatus('JSON exporté');
+        }
+
+        function importJson(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    renderPayload(data);
+                    saveStorage();
+                    setStatus('JSON importé');
+                } catch (_) {
+                    setStatus('Erreur : JSON invalide', 4000);
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function exportHtml() {
+            const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            downloadFile(html, 'workflow-snapshot.html', 'text/html;charset=utf-8');
+            setStatus('HTML exporté');
+        }
+
+        function exportMermaid() {
+            const lines = ['flowchart LR'];
+            nodes.forEach((n, idx) => {
+                const safeId = `N${idx + 1}`;
+                n._mId = safeId;
+                const label = (n.title || 'Étape').replace(/"/g, "'");
+                lines.push(`    ${safeId}["${label}"]`);
+            });
+            connections.forEach((c) => {
+                const from = nodes.find((n) => n.id === c.fromNode);
+                const to = nodes.find((n) => n.id === c.toNode);
+                if (from?._mId && to?._mId) {
+                    lines.push(`    ${from._mId} --> ${to._mId}`);
+                }
+            });
+            downloadFile(lines.join('\n'), 'workflow.mmd', 'text/plain;charset=utf-8');
+            setStatus('Mermaid (.mmd) exporté');
+        }
+
+        function resetBoard() {
+            localStorage.removeItem(STORAGE_KEY);
+            nodes.forEach((n) => n.element?.remove());
+            nodes = [];
+            connections = [];
+            wiresLayer.innerHTML = '';
+            const id1 = addNode({ id: 'n1', title: 'Déclencheur', x: 80, y: 180 });
+            const id2 = addNode({ id: 'n2', title: 'Action', x: 360, y: 180 });
+            connections = [{ fromNode: id1, toNode: id2 }];
+            updateAllWires();
+            saveStorage();
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function escapeAttr(str) {
+            return escapeHtml(str).replace(/"/g, '&quot;');
+        }
+
+        window.addEventListener('resize', updateAllWires);
+        loadInitial();
+    </script>
+</body>
+</html>
