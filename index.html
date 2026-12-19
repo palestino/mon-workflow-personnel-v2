@@ -8,9 +8,10 @@
         :root {
             --bg: #0b1120;
             --panel: #111827;
-            --border: #334155;
+            --border: #273449;
             --text: #f8fafc;
-            --muted: #94a3b8;
+            --muted: #cbd5e1;
+            --subtle: #64748b;
             --cat-mailing: #38bdf8;
             --cat-bc: #f59e0b;
             --cat-archive: #a78bfa;
@@ -37,36 +38,36 @@
             z-index: 100;
             background: rgba(11, 17, 32, 0.96);
             border-bottom: 1px solid var(--border);
-            padding: 8px;
+            padding: 7px 8px;
             display: flex;
             flex-wrap: wrap;
-            gap: 6px;
+            gap: 5px;
             align-items: center;
         }
 
         button, select {
             appearance: none;
-            background: #1e293b;
+            background: #172033;
             color: var(--text);
-            border: 1px solid #475569;
-            border-radius: 7px;
-            padding: 7px 10px;
-            font-size: 13px;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 6px 9px;
+            font-size: 12px;
             font-weight: 600;
             cursor: pointer;
         }
 
         button.primary { background: #2563eb; border-color: #3b82f6; }
-        button.danger { background: #7f1d1d; border-color: #dc2626; }
+        button.danger { background: #5c1919; border-color: #991b1b; }
 
         #stage-wrap {
             position: relative;
             width: 100%;
             height: 100%;
-            padding-top: 92px;
+            padding-top: 86px;
             overflow: auto;
             -webkit-overflow-scrolling: touch;
-            background-image: radial-gradient(#1e293b 1.2px, transparent 1.2px);
+            background-image: radial-gradient(#1e293b 1.1px, transparent 1.1px);
             background-size: 24px 24px;
         }
 
@@ -88,90 +89,157 @@
 
         .node {
             position: absolute;
-            width: 270px;
+            width: 300px;
             background: var(--panel);
-            border: 2px solid var(--border);
-            border-radius: 10px;
-            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
             z-index: 5;
+            overflow: visible;
         }
 
-        .node[data-cat="Mailing"] { border-top: 4px solid var(--cat-mailing); }
-        .node[data-cat="Business Central"] { border-top: 4px solid var(--cat-bc); }
-        .node[data-cat="Archivage"] { border-top: 4px solid var(--cat-archive); }
-        .node[data-cat="Général"] { border-top: 4px solid var(--cat-general); }
+        .node[data-cat="Mailing"] { border-left: 3px solid var(--cat-mailing); }
+        .node[data-cat="Business Central"] { border-left: 3px solid var(--cat-bc); }
+        .node[data-cat="Archivage"] { border-left: 3px solid var(--cat-archive); }
+        .node[data-cat="Général"] { border-left: 3px solid var(--cat-general); }
 
         .node.selected {
-            outline: 2px solid #e2e8f0;
+            border-color: #64748b;
+            box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.45), 0 12px 28px rgba(0, 0, 0, 0.5);
         }
 
         .node-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 6px;
-            padding: 8px 10px;
-            border-bottom: 1px solid var(--border);
+            gap: 8px;
+            padding: 8px 12px 4px;
             cursor: grab;
             user-select: none;
         }
 
+        .node-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .cat-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .node[data-cat="Mailing"] .cat-dot { background: var(--cat-mailing); }
+        .node[data-cat="Business Central"] .cat-dot { background: var(--cat-bc); }
+        .node[data-cat="Archivage"] .cat-dot { background: var(--cat-archive); }
+        .node[data-cat="Général"] .cat-dot { background: var(--cat-general); }
+
+        .node-cat {
+            font-size: 10px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--subtle);
+            white-space: nowrap;
+        }
+
         .node-title {
             font-weight: 700;
-            font-size: 14px;
+            font-size: 13px;
+            color: var(--text);
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
         }
 
+        .node-del {
+            background: transparent !important;
+            border: none !important;
+            color: var(--subtle) !important;
+            padding: 0 3px !important;
+            font-size: 15px !important;
+            line-height: 1 !important;
+        }
+
+        .node-del:hover { color: #f87171 !important; }
+
         .node-body {
-            padding: 10px;
+            padding: 4px 12px 10px;
             display: flex;
             flex-direction: column;
             gap: 8px;
         }
 
         .node-preview {
-            font-size: 12px;
+            font-size: 13px;
+            line-height: 1.48;
             color: var(--muted);
             white-space: pre-wrap;
-            max-height: 76px;
+            word-break: break-word;
+            display: -webkit-box;
+            -webkit-line-clamp: 6;
+            -webkit-box-orient: vertical;
             overflow: hidden;
-            background: #0b1120;
-            border: 1px solid #1e293b;
-            border-radius: 6px;
-            padding: 6px;
+            min-height: 92px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: rgba(2, 6, 23, 0.55);
+            border: 1px solid rgba(51, 65, 85, 0.55);
         }
 
-        .node-actions {
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
+        .node-preview.empty {
+            color: var(--subtle);
+            font-style: italic;
         }
 
-        .ports {
+        .node-foot {
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            position: relative;
-            padding-top: 4px;
-            font-size: 12px;
-            color: var(--muted);
+            justify-content: space-between;
+            gap: 8px;
+            padding-top: 2px;
+        }
+
+        .ports-mini {
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
 
         .port {
-            width: 16px;
-            height: 16px;
+            width: 11px;
+            height: 11px;
             border-radius: 50%;
             background: #3b82f6;
-            border: 2px solid #0b1120;
+            border: 2px solid var(--panel);
             cursor: crosshair;
+            padding: 0;
+        }
+
+        .port.in { background: #64748b; }
+
+        .btn-notes-mini {
+            background: transparent !important;
+            border: 1px solid #334155 !important;
+            color: #cbd5e1 !important;
+            padding: 3px 8px !important;
+            font-size: 11px !important;
+            border-radius: 999px !important;
+            font-weight: 500 !important;
+        }
+
+        .btn-notes-mini:hover {
+            border-color: #64748b !important;
+            color: #f8fafc !important;
         }
 
         .wire {
             fill: none;
-            stroke: #64748b;
-            stroke-width: 2.5;
+            stroke: #475569;
+            stroke-width: 2.2;
             pointer-events: stroke;
             cursor: pointer;
         }
@@ -207,8 +275,9 @@
         }
 
         #drawer textarea {
-            min-height: 160px;
+            min-height: 170px;
             resize: vertical;
+            line-height: 1.5;
         }
 
         #status {
@@ -270,14 +339,13 @@
             <option value="Archivage">Archivage</option>
             <option value="Général">Général</option>
         </select>
-        <textarea id="editNotes" placeholder="Écris ici tes notes longues, détails, liens, procédures..."></textarea>
+        <textarea id="editNotes" placeholder="Écris ici tes notes longues, phrases, détails, procédures..."></textarea>
     </div>
 
     <div id="status">Prêt</div>
 
     <script>
         const STORAGE_KEY = 'mon_workflow_v3';
-        const stageWrap = document.getElementById('stage-wrap');
         const stage = document.getElementById('stage');
         const wiresSvg = document.getElementById('wires');
         const statusEl = document.getElementById('status');
@@ -321,11 +389,11 @@
             const idx = data.nodes.length + 1;
             const node = {
                 id: 'node_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                title: `${category} #${idx}`,
+                title: `Étape #${idx}`,
                 category,
                 notes: '',
-                x: 60 + ((idx - 1) % 3) * 310,
-                y: 60 + Math.floor((idx - 1) / 3) * 240
+                x: 60 + ((idx - 1) % 3) * 340,
+                y: 60 + Math.floor((idx - 1) / 3) * 260
             };
             data.nodes.push(node);
             selectedId = node.id;
@@ -378,20 +446,33 @@
                 const head = document.createElement('div');
                 head.className = 'node-head';
 
-                const title = document.createElement('div');
+                const meta = document.createElement('div');
+                meta.className = 'node-meta';
+
+                const dot = document.createElement('span');
+                dot.className = 'cat-dot';
+
+                const cat = document.createElement('span');
+                cat.className = 'node-cat';
+                cat.textContent = node.category;
+
+                const title = document.createElement('span');
                 title.className = 'node-title';
-                title.textContent = `[${node.category}] ${node.title}`;
+                title.textContent = node.title || 'Sans titre';
+
+                meta.append(dot, cat, title);
 
                 const del = document.createElement('button');
                 del.type = 'button';
-                del.className = 'danger';
+                del.className = 'node-del';
                 del.textContent = '×';
+                del.title = 'Supprimer';
                 del.addEventListener('click', (e) => {
                     e.stopPropagation();
                     deleteNode(node.id);
                 });
 
-                head.append(title, del);
+                head.append(meta, del);
 
                 head.addEventListener('pointerdown', (e) => {
                     if (e.target === del) return;
@@ -409,31 +490,28 @@
                 body.className = 'node-body';
 
                 const preview = document.createElement('div');
-                preview.className = 'node-preview';
-                preview.textContent = node.notes ? node.notes : 'Aucune note (appuie sur Notes pour écrire)';
+                const hasNotes = Boolean(node.notes && node.notes.trim());
+                preview.className = 'node-preview' + (hasNotes ? '' : ' empty');
+                preview.textContent = hasNotes ? node.notes : 'Cliquer sur Notes pour rédiger le texte...';
+                preview.addEventListener('click', () => openDrawer(node.id));
 
-                const actions = document.createElement('div');
-                actions.className = 'node-actions';
+                const foot = document.createElement('div');
+                foot.className = 'node-foot';
 
-                const btnNotes = document.createElement('button');
-                btnNotes.type = 'button';
-                btnNotes.textContent = 'Notes / Éditer';
-                btnNotes.addEventListener('click', () => openDrawer(node.id));
+                const portsMini = document.createElement('div');
+                portsMini.className = 'ports-mini';
 
-                actions.append(btnNotes);
-
-                const ports = document.createElement('div');
-                ports.className = 'ports';
-
-                const inPort = document.createElement('div');
-                inPort.className = 'port';
+                const inPort = document.createElement('button');
+                inPort.type = 'button';
+                inPort.className = 'port in';
                 inPort.title = 'Entrée';
                 inPort.addEventListener('click', (e) => {
                     e.stopPropagation();
                     handlePortClick(node.id, 'in');
                 });
 
-                const outPort = document.createElement('div');
+                const outPort = document.createElement('button');
+                outPort.type = 'button';
                 outPort.className = 'port';
                 outPort.title = 'Sortie';
                 outPort.addEventListener('click', (e) => {
@@ -441,8 +519,16 @@
                     handlePortClick(node.id, 'out');
                 });
 
-                ports.append(inPort, document.createTextNode('Lier'), outPort);
-                body.append(preview, actions, ports);
+                portsMini.append(inPort, outPort);
+
+                const btnNotes = document.createElement('button');
+                btnNotes.type = 'button';
+                btnNotes.className = 'btn-notes-mini';
+                btnNotes.textContent = 'Notes';
+                btnNotes.addEventListener('click', () => openDrawer(node.id));
+
+                foot.append(portsMini, btnNotes);
+                body.append(preview, foot);
                 card.append(head, body);
                 stage.appendChild(card);
             });
@@ -453,7 +539,7 @@
         function handlePortClick(nodeId, kind) {
             if (!linkFrom) {
                 linkFrom = { nodeId, kind };
-                setStatus(`Source sélectionnée (${nodeId}) — clique sur l'autre port`);
+                setStatus(`Source sélectionnée — clique sur l'autre port`);
                 return;
             }
             if (linkFrom.nodeId === nodeId) {
@@ -477,10 +563,14 @@
                 const a = data.nodes.find(n => n.id === conn.from);
                 const b = data.nodes.find(n => n.id === conn.to);
                 if (!a || !b) return;
-                const x1 = a.x + 270;
-                const y1 = a.y + 135;
+                const elA = stage.querySelector(`.node[data-id="${a.id}"]`);
+                const elB = stage.querySelector(`.node[data-id="${b.id}"]`);
+                const hA = elA ? elA.offsetHeight : 170;
+                const hB = elB ? elB.offsetHeight : 170;
+                const x1 = a.x + 300;
+                const y1 = a.y + hA - 22;
                 const x2 = b.x;
-                const y2 = b.y + 135;
+                const y2 = b.y + hB - 22;
                 const dx = Math.max(50, Math.abs(x2 - x1) * 0.5);
 
                 const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -612,8 +702,8 @@
                 scale: 1,
                 nodes: [
                     { id: 'n1', title: 'Réception e-mail', category: 'Mailing', notes: '', x: 60, y: 80 },
-                    { id: 'n2', title: 'Contrôle stock / lot', category: 'Business Central', notes: '', x: 400, y: 80 },
-                    { id: 'n3', title: 'Archivage dossier', category: 'Archivage', notes: '', x: 740, y: 80 }
+                    { id: 'n2', title: 'Contrôle stock / lot', category: 'Business Central', notes: '', x: 420, y: 80 },
+                    { id: 'n3', title: 'Archivage dossier', category: 'Archivage', notes: '', x: 780, y: 80 }
                 ],
                 connections: [
                     { from: 'n1', to: 'n2' },
