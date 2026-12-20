@@ -98,6 +98,12 @@
             z-index: 5;
             display: flex;
             flex-direction: column;
+            cursor: grab;
+        }
+
+        .node.dragging {
+            cursor: grabbing;
+            z-index: 20;
         }
 
         .node[data-cat="Mailing"] { border-left: 3px solid var(--cat-mailing); }
@@ -153,6 +159,7 @@
             padding: 1px 2px;
             outline: none;
             min-width: 0;
+            cursor: text;
         }
 
         .node-title-input:focus {
@@ -184,6 +191,7 @@
             flex-direction: column;
             gap: 6px;
             flex: 1;
+            cursor: grab;
         }
 
         .node-cat-select {
@@ -194,6 +202,7 @@
             background: rgba(2, 6, 23, 0.65);
             color: var(--muted);
             border: 1px solid rgba(71, 85, 105, 0.6);
+            cursor: pointer;
         }
 
         .node-editor {
@@ -211,6 +220,7 @@
             resize: none;
             outline: none;
             overflow: hidden;
+            cursor: text;
         }
 
         .node-editor:focus {
@@ -232,7 +242,6 @@
 
         .resize-handle:hover { opacity: 1; border-color: #38bdf8; }
 
-        /* 4 ports par côté : haut, bas, gauche, droite */
         .anchor {
             position: absolute;
             width: 12px;
@@ -278,6 +287,51 @@
             padding: 5px 12px;
             font-size: 12px;
         }
+
+        @page {
+            size: A4 landscape;
+            margin: 12mm;
+        }
+
+        @media print {
+            html, body {
+                width: auto !important;
+                height: auto !important;
+                overflow: visible !important;
+                background: #ffffff !important;
+                color: #0f172a !important;
+            }
+            #topbar, #status, .resize-handle, .anchor, .mini-controls {
+                display: none !important;
+            }
+            #stage-wrap {
+                padding: 0 !important;
+                overflow: visible !important;
+                background: #ffffff !important;
+                height: auto !important;
+            }
+            #stage {
+                width: 100% !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            .node {
+                background: #ffffff !important;
+                color: #0f172a !important;
+                border-color: #cbd5e1 !important;
+                box-shadow: none !important;
+                cursor: default !important;
+            }
+            .node-title-input, .node-editor, .node-cat-select {
+                color: #0f172a !important;
+                background: #f8fafc !important;
+                border-color: #cbd5e1 !important;
+            }
+            .wire {
+                stroke: #334155 !important;
+                stroke-width: 2px !important;
+            }
+        }
     </style>
 </head>
 <body>
@@ -298,7 +352,7 @@
         </select>
         <button id="btnZoomIn" type="button">Zoom +</button>
         <button id="btnZoomOut" type="button">Zoom -</button>
-        <button id="btnZoomReset" type="button">100%</button>
+        <button id="btnZoomReset" type="button" title="Réinitialiser le zoom à 100%">Zoom 100%</button>
         <button id="btnSave" type="button">Sauver</button>
         <button id="btnExport" type="button">JSON</button>
         <button id="btnImport" type="button">Importer</button>
@@ -328,6 +382,7 @@
     <script>
         const STORAGE_KEY = 'mon_workflow_v4';
         const SIDES = ['top', 'right', 'bottom', 'left'];
+        const stageWrap = document.getElementById('stage-wrap');
         const stage = document.getElementById('stage');
         const wiresSvg = document.getElementById('wires');
         const statusEl = document.getElementById('status');
@@ -337,6 +392,7 @@
         let dragInfo = null;
         let resizeInfo = null;
         let linkSource = null;
+        let printSnapshot = null;
 
         function setStatus(msg) {
             const t = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -355,6 +411,12 @@
         function applyScale() {
             stage.style.transform = `scale(${data.scale})`;
             drawWires();
+        }
+
+        function setZoom(nextScale, labelPrefix = 'Zoom') {
+            data.scale = Math.min(2, Math.max(0.4, Number(nextScale.toFixed(2))));
+            applyScale();
+            saveData(`${labelPrefix} ${Math.round(data.scale * 100)}%`);
         }
 
         function autoGrowTextarea(ta, node) {
@@ -415,7 +477,6 @@
                     card.style.height = node.height + 'px';
                 }
 
-                // 4 ancres multi-flèches (haut, bas, gauche, droite)
                 SIDES.forEach(side => {
                     const anchor = document.createElement('button');
                     anchor.type = 'button';
@@ -480,18 +541,6 @@
                 controls.append(btnCollapse, btnDel);
                 head.append(meta, controls);
 
-                head.addEventListener('pointerdown', (e) => {
-                    if (e.target.closest('button') || e.target === titleInput) return;
-                    selectedId = node.id;
-                    const rect = stage.getBoundingClientRect();
-                    dragInfo = {
-                        id: node.id,
-                        offsetX: (e.clientX - rect.left) / data.scale - node.x,
-                        offsetY: (e.clientY - rect.top) / data.scale - node.y
-                    };
-                    renderNodes();
-                });
-
                 const body = document.createElement('div');
                 body.className = 'node-body';
 
@@ -523,6 +572,27 @@
                     saveData('Texte sauvé');
                 });
 
+                // Déplacement multi-zones : en-tête, marge du corps ou toute la carte hors contrôles/champs
+                card.addEventListener('pointerdown', (e) => {
+                    if (
+                        e.target.closest('button') ||
+                        e.target.closest('select') ||
+                        e.target.closest('.resize-handle') ||
+                        e.target === titleInput ||
+                        e.target === editor
+                    ) return;
+                    selectedId = node.id;
+                    const rect = stage.getBoundingClientRect();
+                    dragInfo = {
+                        id: node.id,
+                        element: card,
+                        offsetX: (e.clientX - rect.left) / data.scale - node.x,
+                        offsetY: (e.clientY - rect.top) / data.scale - node.y
+                    };
+                    card.classList.add('dragging');
+                    renderSelection();
+                });
+
                 body.append(catSelect, editor);
                 card.append(head, body);
 
@@ -552,6 +622,12 @@
             });
 
             drawWires();
+        }
+
+        function renderSelection() {
+            stage.querySelectorAll('.node').forEach(el => {
+                el.classList.toggle('selected', el.dataset.id === selectedId);
+            });
         }
 
         function handleAnchorClick(nodeId, side) {
@@ -605,7 +681,6 @@
             wiresSvg.innerHTML = '';
             if (defs) wiresSvg.appendChild(defs);
 
-            // Décalage léger si plusieurs flèches partagent la même paire de côtés
             const pairCount = new Map();
 
             data.connections.forEach((conn) => {
@@ -651,6 +726,89 @@
             });
         }
 
+        function preparePrintLayout() {
+            const visibleNodes = [...stage.querySelectorAll('.node')];
+            if (!visibleNodes.length) return;
+
+            printSnapshot = {
+                scale: data.scale,
+                scrollLeft: stageWrap.scrollLeft,
+                scrollTop: stageWrap.scrollTop,
+                transform: stage.style.transform,
+                positions: visibleNodes.map(el => ({
+                    id: el.dataset.id,
+                    left: el.style.left,
+                    top: el.style.top
+                }))
+            };
+
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            visibleNodes.forEach(el => {
+                const x = parseFloat(el.style.left) || 0;
+                const y = parseFloat(el.style.top) || 0;
+                const w = el.offsetWidth || 300;
+                const h = el.offsetHeight || 160;
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x + w);
+                maxY = Math.max(maxY, y + h);
+            });
+
+            const pad = 48;
+            const treeW = Math.max(300, maxX - minX + pad * 2);
+            const treeH = Math.max(200, maxY - minY + pad * 2);
+            const pageW = 1040; // ~ A4 paysage utile en px
+            const pageH = 680;
+            const fitScale = Math.min(1, pageW / treeW, pageH / treeH);
+
+            visibleNodes.forEach(el => {
+                const x = parseFloat(el.style.left) || 0;
+                const y = parseFloat(el.style.top) || 0;
+                el.style.left = (x - minX + pad) + 'px';
+                el.style.top = (y - minY + pad) + 'px';
+            });
+
+            const nodeMap = new Map(visibleNodes.map(el => [el.dataset.id, el]));
+            const origNodes = data.nodes;
+            data.nodes = origNodes.map(n => {
+                const el = nodeMap.get(n.id);
+                if (!el) return n;
+                return {
+                    ...n,
+                    x: parseFloat(el.style.left) || 0,
+                    y: parseFloat(el.style.top) || 0
+                };
+            });
+            drawWires();
+            data.nodes = origNodes;
+
+            stage.style.transformOrigin = '0 0';
+            stage.style.transform = `scale(${fitScale.toFixed(3)})`;
+            setStatus('Mise en page PDF prête');
+        }
+
+        function restorePrintLayout() {
+            if (!printSnapshot) return;
+            const posMap = new Map(printSnapshot.positions.map(p => [p.id, p]));
+            stage.querySelectorAll('.node').forEach(el => {
+                const snap = posMap.get(el.dataset.id);
+                if (snap) {
+                    el.style.left = snap.left;
+                    el.style.top = snap.top;
+                }
+            });
+            data.scale = printSnapshot.scale;
+            stage.style.transform = printSnapshot.transform;
+            stageWrap.scrollLeft = printSnapshot.scrollLeft;
+            stageWrap.scrollTop = printSnapshot.scrollTop;
+            printSnapshot = null;
+            drawWires();
+            setStatus('Vue restaurée');
+        }
+
+        window.addEventListener('beforeprint', preparePrintLayout);
+        window.addEventListener('afterprint', restorePrintLayout);
+
         window.addEventListener('pointermove', (e) => {
             const rect = stage.getBoundingClientRect();
             const px = (e.clientX - rect.left) / data.scale;
@@ -661,10 +819,9 @@
                 if (!node) return;
                 node.x = Math.max(10, px - dragInfo.offsetX);
                 node.y = Math.max(10, py - dragInfo.offsetY);
-                const el = stage.querySelector(`.node[data-id="${node.id}"]`);
-                if (el) {
-                    el.style.left = node.x + 'px';
-                    el.style.top = node.y + 'px';
+                if (dragInfo.element) {
+                    dragInfo.element.style.left = node.x + 'px';
+                    dragInfo.element.style.top = node.y + 'px';
                 }
                 drawWires();
             } else if (resizeInfo) {
@@ -684,6 +841,7 @@
 
         window.addEventListener('pointerup', () => {
             if (dragInfo) {
+                dragInfo.element?.classList.remove('dragging');
                 dragInfo = null;
                 saveData('Position sauvée');
             }
@@ -697,20 +855,12 @@
             createNode(document.getElementById('newCategory').value);
         });
         document.getElementById('filterCategory').addEventListener('change', renderNodes);
-        document.getElementById('btnZoomIn').addEventListener('click', () => {
-            data.scale = Math.min(2, Number((data.scale + 0.15).toFixed(2)));
-            applyScale();
-            saveData(`Zoom ${Math.round(data.scale * 100)}%`);
-        });
-        document.getElementById('btnZoomOut').addEventListener('click', () => {
-            data.scale = Math.max(0.4, Number((data.scale - 0.15).toFixed(2)));
-            applyScale();
-            saveData(`Zoom ${Math.round(data.scale * 100)}%`);
-        });
+        document.getElementById('btnZoomIn').addEventListener('click', () => setZoom(data.scale + 0.15));
+        document.getElementById('btnZoomOut').addEventListener('click', () => setZoom(data.scale - 0.15));
         document.getElementById('btnZoomReset').addEventListener('click', () => {
-            data.scale = 1;
-            applyScale();
-            saveData('Zoom 100%');
+            stageWrap.scrollLeft = 0;
+            stageWrap.scrollTop = 0;
+            setZoom(1, 'Réinitialisé à');
         });
         document.getElementById('btnSave').addEventListener('click', () => saveData('Sauvegarde manuelle OK'));
         document.getElementById('btnPrint').addEventListener('click', () => window.print());
